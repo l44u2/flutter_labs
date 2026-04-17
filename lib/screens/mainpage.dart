@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:my_project/widgets/stats.dart';
 
 class MainScreen extends StatelessWidget {
-  const MainScreen({super.key});
+  const MainScreen({required this.username, super.key});
+
+  final String username;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +24,7 @@ class MainScreen extends StatelessWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.person),
-            onPressed: () => Navigator.pushNamed(context, '/userprofile'),
+            onPressed: () => Navigator.pushNamed(context, '/userprofile', arguments: username),
           ),
         ],
       ),
