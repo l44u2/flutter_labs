@@ -37,6 +37,8 @@ dependencies:
 
   hive: ^2.2.3
   hive_flutter: ^1.1.0
+  connectivity_plus: ^6.1.5
+  mqtt_client: ^10.8.0
 
 dev_dependencies:
   flutter_test:
@@ -56,5 +58,4 @@ flutter:
   uses-material-design: true
   assets:
     - lib/resources/icon.png  
-
 

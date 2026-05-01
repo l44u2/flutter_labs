@@ -65,17 +65,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
 
     final repo = LocalUserRepository();
+    final existingUser = await repo.getUser(user.username);
+    if (!mounted) return;
+
+    if (existingUser != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Username already exists')),
+      );
+      return;
+    }
+
     await repo.saveUser(user);
 
     if (mounted) {
-      Navigator.pushNamed(context, '/login');
+      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
-    
+
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,

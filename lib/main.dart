@@ -1,37 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:my_project/data/session_repo.dart';
 import 'package:my_project/data/user.dart';
 import 'package:my_project/screens/login.dart';
 import 'package:my_project/screens/mainpage.dart';
 import 'package:my_project/screens/register.dart';
 import 'package:my_project/screens/user.dart';
 
-void main() async{
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Hive.initFlutter();
   Hive.registerAdapter(UserAdapter());
   await Hive.openBox<User>('users');
+  await SessionRepository.openBox();
+  final savedUsername = SessionRepository().getSavedUsername();
+
   runApp(
     MaterialApp(
       title: 'Smart Thermometer App',
-      debugShowCheckedModeBanner : false,
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
       ),
-      initialRoute: '/login',
+      initialRoute: savedUsername == null ? '/login' : '/main',
+      onGenerateInitialRoutes: (initialRoute) {
+        if (initialRoute == '/main') {
+          return [
+            MaterialPageRoute<void>(
+              builder: (context) => MainScreen(
+                username: savedUsername ?? '',
+                startedFromSavedSession: true,
+              ),
+            ),
+          ];
+        }
+        return [
+          MaterialPageRoute<void>(
+            builder: (context) => const LoginScreen(),
+          ),
+        ];
+      },
       routes: {
         '/login': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == '/main') {
-          final username = settings.arguments as String?;
-          return MaterialPageRoute(
-            builder: (context) => MainScreen(username: username ?? ''),
+          final arguments = settings.arguments;
+          final username = switch (arguments) {
+            final String value => value,
+            final Map<String, Object?> value => value['username'] as String?,
+            _ => null,
+          };
+          final startedFromSavedSession = arguments is Map<String, Object?> &&
+              arguments['startedFromSavedSession'] == true;
+
+          return MaterialPageRoute<void>(
+            builder: (context) => MainScreen(
+              username: username ?? '',
+              startedFromSavedSession: startedFromSavedSession,
+            ),
           );
         } else if (settings.name == '/userprofile') {
           final username = settings.arguments as String?;
-          return MaterialPageRoute(
+          return MaterialPageRoute<void>(
             builder: (context) => UserProfileScreen(username: username ?? ''),
           );
         }

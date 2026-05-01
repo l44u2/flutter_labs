@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:my_project/data/connectivity_service.dart';
 import 'package:my_project/data/local_user_repo.dart';
+import 'package:my_project/data/session_repo.dart';
 import 'package:my_project/widgets/primbut.dart';
 import 'package:my_project/widgets/text.dart';
 
@@ -15,6 +17,8 @@ class _LoginScreenState extends State<LoginScreen> {
   late TextEditingController passwordController;
   String? usernameError;
   String? passwordError;
+  String? networkError;
+  bool isLoading = false;
 
   @override
   void initState() {
@@ -34,12 +38,28 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       usernameError = null;
       passwordError = null;
+      networkError = null;
+      isLoading = true;
     });
 
     final username = usernameController.text;
     final password = passwordController.text;
 
     if (username.isEmpty || password.isEmpty) {
+      setState(() {
+        isLoading = false;
+      });
+      return;
+    }
+
+    final hasInternet = await ConnectivityService().isOnline();
+    if (!mounted) return;
+
+    if (!hasInternet) {
+      setState(() {
+        networkError = 'No Internet connection. Sign in is unavailable.';
+        isLoading = false;
+      });
       return;
     }
 
@@ -51,13 +71,23 @@ class _LoginScreenState extends State<LoginScreen> {
     if (user == null) {
       setState(() {
         usernameError = 'User not found';
+        isLoading = false;
       });
     } else if (user.password != password) {
       setState(() {
         passwordError = 'Wrong password';
+        isLoading = false;
       });
     } else {
-      Navigator.pushNamed(context, '/main', arguments: username);
+      await SessionRepository().saveSession(username);
+      if (!mounted) return;
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        '/main',
+        (route) => false,
+        arguments: username,
+      );
     }
   }
 
@@ -82,6 +112,15 @@ class _LoginScreenState extends State<LoginScreen> {
         spacing: 20,
         children: [
           const Text('Sign in into your Smart Thermometer'),
+          if (networkError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                networkError ?? '',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
           ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: width > 600 ? 480 : width * 0.9,
@@ -112,8 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
           PrimaryButton(
-            label: 'Sign In!',
+            label: isLoading ? 'Signing in...' : 'Sign In!',
             onPressed: _handleSignIn,
+            enabled: !isLoading,
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,

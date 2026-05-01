@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_project/data/local_user_repo.dart';
+import 'package:my_project/data/session_repo.dart';
 import 'package:my_project/data/user.dart';
 import 'package:my_project/data/user_validator.dart';
 import 'package:my_project/widgets/primbut.dart';
@@ -72,6 +73,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       await repo.deleteUser(currentUser.username);
     }
     await repo.updateUser(updatedUser);
+    await SessionRepository().saveSession(updatedUser.username);
+
+    if (!mounted) return;
+
+    setState(() {
+      currentUser = updatedUser;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Profile updated')),
+    );
   }
 
   Future<void> _handleDeleteUser() async {
@@ -79,7 +90,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Account'),
-        content: const Text('Are you sure you want to delete your account? This cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete your account? '
+          'This cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -89,8 +103,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             onPressed: () async {
               Navigator.pop(context);
               await repo.deleteUser(currentUser.username);
+              await SessionRepository().clearSession();
               if (mounted) {
-                Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+                Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/login',
+                  (route) => false,
+                );
               }
             },
             child: const Text('Delete', style: TextStyle(color: Colors.red)),
@@ -149,9 +168,22 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
             child: Column(
               spacing: 12,
               children: [
-                AuthTextField(hint: 'Username', controller: usernameController, validator: Validator.validateUsername),
-                AuthTextField(hint: 'Email', controller: emailController, validator: Validator.validateEmail),
-                AuthTextField(hint: 'Password', obscure: true, controller: passwordController, validator: Validator.validatePassword),
+                AuthTextField(
+                  hint: 'Username',
+                  controller: usernameController,
+                  validator: Validator.validateUsername,
+                ),
+                AuthTextField(
+                  hint: 'Email',
+                  controller: emailController,
+                  validator: Validator.validateEmail,
+                ),
+                AuthTextField(
+                  hint: 'Password',
+                  obscure: true,
+                  controller: passwordController,
+                  validator: Validator.validatePassword,
+                ),
               ],
             ),
           ),
