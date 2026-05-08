@@ -3,8 +3,8 @@ import 'package:my_project/data/local_user_repo.dart';
 import 'package:my_project/data/session_repo.dart';
 import 'package:my_project/data/user.dart';
 import 'package:my_project/data/user_validator.dart';
-import 'package:my_project/widgets/primbut.dart';
-import 'package:my_project/widgets/text.dart';
+import 'package:my_project/widgets/app_logo_title.dart';
+import 'package:my_project/widgets/user_profile_body.dart';
 
 class UserProfileScreen extends StatefulWidget {
   const UserProfileScreen({required this.username, super.key});
@@ -77,9 +77,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
     if (!mounted) return;
 
-    setState(() {
-      currentUser = updatedUser;
-    });
+    setState(() => currentUser = updatedUser);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profile updated')),
     );
@@ -121,20 +119,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
     if (isLoading) {
       return Scaffold(
         appBar: AppBar(
           centerTitle: true,
           backgroundColor: Colors.lightBlue,
-          title: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset('lib/resources/icon.png', height: 32),
-              const Text('Temp\nProfile'),
-            ],
-          ),
+          title: const AppLogoTitle('Temp\nProfile'),
         ),
         body: const Center(child: CircularProgressIndicator()),
       );
@@ -144,63 +134,14 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.lightBlue,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset('lib/resources/icon.png', height: 32),
-            const Text('Temp\nProfile'),
-          ],
-        ),
+        title: const AppLogoTitle('Temp\nProfile'),
       ),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 20,
-        children: [
-          const CircleAvatar(
-            radius: 48,
-            child: Icon(Icons.person, size: 48),
-          ),
-          Text(usernameController.text),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: width > 600 ? 480 : width * 0.9,
-            ),
-            child: Column(
-              spacing: 12,
-              children: [
-                AuthTextField(
-                  hint: 'Username',
-                  controller: usernameController,
-                  validator: Validator.validateUsername,
-                ),
-                AuthTextField(
-                  hint: 'Email',
-                  controller: emailController,
-                  validator: Validator.validateEmail,
-                ),
-                AuthTextField(
-                  hint: 'Password',
-                  obscure: true,
-                  controller: passwordController,
-                  validator: Validator.validatePassword,
-                ),
-              ],
-            ),
-          ),
-          PrimaryButton(
-            label: 'Save Changes',
-            onPressed: _handleSaveChanges,
-          ),
-          ElevatedButton.icon(
-            onPressed: _handleDeleteUser,
-            icon: const Icon(Icons.delete),
-            label: const Text('Delete Account'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-          ),
-        ],
+      body: UserProfileBody(
+        usernameController: usernameController,
+        emailController: emailController,
+        passwordController: passwordController,
+        onSave: _handleSaveChanges,
+        onDelete: _handleDeleteUser,
       ),
     );
   }

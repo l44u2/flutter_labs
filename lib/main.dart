@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:my_project/data/local_temperature_repo.dart';
 import 'package:my_project/data/session_repo.dart';
 import 'package:my_project/data/user.dart';
 import 'package:my_project/screens/login.dart';
@@ -12,6 +13,7 @@ Future<void> main() async {
   await Hive.initFlutter();
   Hive.registerAdapter(UserAdapter());
   await Hive.openBox<User>('users');
+  await Hive.openBox<String>(LocalTemperatureRepository.boxName);
   await SessionRepository.openBox();
   final savedUsername = SessionRepository().getSavedUsername();
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:my_project/data/local_user_repo.dart';
 import 'package:my_project/data/user.dart';
 import 'package:my_project/data/user_validator.dart';
+import 'package:my_project/widgets/app_logo_title.dart';
 import 'package:my_project/widgets/primbut.dart';
 import 'package:my_project/widgets/text.dart';
 
@@ -90,13 +91,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.lightBlue,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset('lib/resources/icon.png', height: 32),
-            const Text('Temp\nRegister'),
-          ],
-        ),
+        title: const AppLogoTitle('Temp\nRegister'),
       ),
       body: Column(
         mainAxisAlignment: MainAxisAlignment.center,

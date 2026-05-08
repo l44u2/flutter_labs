@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:my_project/data/connectivity_service.dart';
 import 'package:my_project/data/local_user_repo.dart';
 import 'package:my_project/data/session_repo.dart';
-import 'package:my_project/widgets/primbut.dart';
-import 'package:my_project/widgets/text.dart';
+import 'package:my_project/widgets/app_logo_title.dart';
+import 'package:my_project/widgets/login_body.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -93,80 +93,20 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.lightBlue,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset('lib/resources/icon.png', height: 32),
-            const Text('Temp\nLog In'),
-          ],
-        ),
+        title: const AppLogoTitle('Temp\nLog In'),
       ),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 20,
-        children: [
-          const Text('Sign in into your Smart Thermometer'),
-          if (networkError != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text(
-                networkError ?? '',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.red),
-              ),
-            ),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: width > 600 ? 480 : width * 0.9,
-            ),
-            child: Column(
-              spacing: 12,
-              children: [
-                AuthTextField(
-                  hint: 'Username',
-                  controller: usernameController,
-                  validator: (username) {
-                    if (username.isEmpty) return 'Username cannot be empty';
-                    return null;
-                  },
-                  externalErrorMessage: usernameError,
-                ),
-                AuthTextField(
-                  hint: 'Password',
-                  obscure: true,
-                  controller: passwordController,
-                  validator: (password) {
-                    if (password.isEmpty) return 'Password cannot be empty';
-                    return null;
-                  },
-                  externalErrorMessage: passwordError,
-                ),
-              ],
-            ),
-          ),
-          PrimaryButton(
-            label: isLoading ? 'Signing in...' : 'Sign In!',
-            onPressed: _handleSignIn,
-            enabled: !isLoading,
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 20,
-            children: [
-              const Text("Don't have an account?"),
-              ElevatedButton(
-                onPressed: () => Navigator.pushNamed(context, '/register'),
-                child: const Text('Sign Up!'),
-              ),
-            ],
-          ),
-        ],
+      body: LoginBody(
+        usernameController: usernameController,
+        passwordController: passwordController,
+        usernameError: usernameError,
+        passwordError: passwordError,
+        networkError: networkError,
+        isLoading: isLoading,
+        onSignIn: _handleSignIn,
       ),
     );
   }

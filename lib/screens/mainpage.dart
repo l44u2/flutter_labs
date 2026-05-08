@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:my_project/data/connectivity_service.dart';
-import 'package:my_project/data/mqtt_temperature_service.dart';
 import 'package:my_project/data/session_repo.dart';
-import 'package:my_project/widgets/stats.dart';
+import 'package:my_project/data/temperature_report.dart';
+import 'package:my_project/data/temperature_service.dart';
+import 'package:my_project/widgets/app_logo_title.dart';
+import 'package:my_project/widgets/temperature_dashboard.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({
@@ -21,105 +22,36 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
-  final ConnectivityService _connectivityService = ConnectivityService();
-  final MqttTemperatureService _mqttService = MqttTemperatureService();
-
-  StreamSubscription<bool>? _connectivitySubscription;
-  StreamSubscription<String>? _temperatureSubscription;
-  bool _isOnline = true;
-  bool _isMqttConnected = false;
-  String _temperature = '--';
-  String _status = 'Connecting';
+  final TemperatureService _temperatureService = TemperatureService();
+  late Future<TemperatureReport> _reportFuture;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_startConnectivityMonitoring());
-    _temperatureSubscription = _mqttService.temperatureStream.listen(
-      (temperature) {
-        if (!mounted) return;
-
-        setState(() {
-          _temperature = temperature;
-        });
-      },
+    _reportFuture = _temperatureService.getLatestTemperature();
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => _refresh(),
     );
   }
 
   @override
   void dispose() {
-    unawaited(_connectivitySubscription?.cancel());
-    unawaited(_temperatureSubscription?.cancel());
-    unawaited(_mqttService.dispose());
+    _refreshTimer?.cancel();
+    _temperatureService.dispose();
     super.dispose();
   }
 
-  Future<void> _startConnectivityMonitoring() async {
-    final isOnline = await _connectivityService.isOnline();
-    if (!mounted) return;
-
+  Future<void> _refresh() async {
+    final reportFuture = _temperatureService.getLatestTemperature();
     setState(() {
-      _isOnline = isOnline;
+      _reportFuture = reportFuture;
     });
-
-    if (widget.startedFromSavedSession && !isOnline) {
-      _showMessage(
-        'Saved session restored without Internet. MQTT data is limited.',
-      );
-    }
-
-    if (isOnline) {
-      await _connectMqtt();
-    } else {
-      setState(() {
-        _status = 'Offline';
-      });
-    }
-
-    _connectivitySubscription = _connectivityService.isOnlineStream.listen(
-      (isOnline) async {
-        if (!mounted || isOnline == _isOnline) return;
-
-        setState(() {
-          _isOnline = isOnline;
-        });
-
-        if (isOnline) {
-          _showMessage('Internet connection restored.');
-          await _connectMqtt();
-        } else {
-          _mqttService.disconnect();
-          setState(() {
-            _isMqttConnected = false;
-            _status = 'Offline';
-          });
-          _showMessage('Internet connection lost.');
-        }
-      },
-    );
-  }
-
-  Future<void> _connectMqtt() async {
-    setState(() {
-      _status = 'Connecting';
-    });
-
     try {
-      await _mqttService.connect();
-      if (!mounted) return;
-
-      setState(() {
-        _isMqttConnected = true;
-        _status = 'Live';
-      });
+      await reportFuture;
     } on Object {
-      if (!mounted) return;
-
-      setState(() {
-        _isMqttConnected = false;
-        _status = 'MQTT error';
-      });
-      _showMessage('Could not connect to the MQTT broker.');
+      return;
     }
   }
 
@@ -142,49 +74,38 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ) ??
         false;
-
     if (!shouldLogout) return;
 
     await SessionRepository().clearSession();
-    _mqttService.disconnect();
-
     if (!mounted) return;
-
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
-  void _showMessage(String message) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+  double _progressValue(TemperatureReport report) {
+    return (report.temperature / 100).clamp(0, 1).toDouble();
   }
 
-  double? _progressValue() {
-    final value = double.tryParse(_temperature);
-    if (value == null) return null;
-
-    return (value / 100).clamp(0, 1).toDouble();
+  String _updatedText(DateTime value) {
+    final local = value.toLocal();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$hour:$minute';
   }
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
-    final temperatureText = _temperature == '--' ? '--' : '$_temperature C';
 
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.lightBlue,
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset('lib/resources/icon.png', height: 32),
-            const Text('Temp\nDashboard'),
-          ],
-        ),
+        title: const AppLogoTitle('Temp\nDashboard'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _refresh,
+          ),
           IconButton(
             icon: const Icon(Icons.person),
             onPressed: () => Navigator.pushNamed(
@@ -199,71 +120,27 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ],
       ),
-      body: ExcludeSemantics(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 20,
-            children: [
-              const Text(
-                'Living Room',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      body: FutureBuilder<TemperatureReport>(
+        future: _reportFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Text(
+                'Could not load temperature data.\n${snapshot.error}',
+                textAlign: TextAlign.center,
               ),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    height: 160,
-                    width: 160,
-                    child: CircularProgressIndicator(
-                      value: _progressValue(),
-                      strokeWidth: 12,
-                      backgroundColor: Colors.black12,
-                      color: _isOnline ? Colors.lightBlue : Colors.grey,
-                    ),
-                  ),
-                  Column(
-                    spacing: 4,
-                    children: [
-                      Text(
-                        temperatureText,
-                        style: const TextStyle(
-                          fontSize: 36,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: width > 600 ? 480 : width * 0.9,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    StatCard(
-                      label: 'Internet',
-                      value: _isOnline ? 'Online' : 'Offline',
-                      icon: Icons.wifi,
-                    ),
-                    StatCard(
-                      label: 'MQTT',
-                      value: _isMqttConnected ? 'Connected' : 'Disconnected',
-                      icon: Icons.sensors,
-                    ),
-                    StatCard(
-                      label: 'Status',
-                      value: _status,
-                      icon: Icons.thermostat,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+            );
+          }
+          return TemperatureDashboard(
+            maxWidth: width > 600 ? 480 : width * 0.9,
+            report: snapshot.requireData,
+            progress: _progressValue(snapshot.requireData),
+            updatedText: _updatedText(snapshot.requireData.updatedAt),
+          );
+        },
       ),
     );
   }
