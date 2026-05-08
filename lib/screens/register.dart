@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:my_project/data/local_user_repo.dart';
-import 'package:my_project/data/user.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_project/data/user_validator.dart';
+import 'package:my_project/state/register_controller.dart';
 import 'package:my_project/widgets/app_logo_title.dart';
 import 'package:my_project/widgets/primbut.dart';
 import 'package:my_project/widgets/text.dart';
@@ -19,8 +19,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   late TextEditingController passwordController;
   late TextEditingController confirmPasswordController;
 
-  bool _isFormValid = false;
-
   @override
   void initState() {
     super.initState();
@@ -28,6 +26,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     emailController = TextEditingController();
     passwordController = TextEditingController();
     confirmPasswordController = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    context.read<RegisterCubit>().reset();
   }
 
   @override
@@ -39,110 +43,96 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  bool _validateAllFields() {
-    return Validator.validateUsername(usernameController.text) == null &&
-        Validator.validateEmail(emailController.text) == null &&
-        Validator.validatePassword(passwordController.text) == null &&
-        Validator.validateConfirmPassword(
-          passwordController.text,
-          confirmPasswordController.text,
-        ) ==
-            null;
-  }
-
   void _updateFormValidity() {
-    setState(() {
-      _isFormValid = _validateAllFields();
-    });
+    context.read<RegisterCubit>().updateValidity(
+          username: usernameController.text,
+          email: emailController.text,
+          password: passwordController.text,
+          confirmPassword: confirmPasswordController.text,
+        );
   }
 
   Future<void> _handleSignUp() async {
-    if (!_isFormValid) return;
-
-    final user = User(
+    final cubit = context.read<RegisterCubit>();
+    final success = await cubit.register(
       username: usernameController.text,
       email: emailController.text,
       password: passwordController.text,
     );
-
-    final repo = LocalUserRepository();
-    final existingUser = await repo.getUser(user.username);
     if (!mounted) return;
 
-    if (existingUser != null) {
+    final message = cubit.state.message;
+    if (!success && message != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Username already exists')),
+        SnackBar(content: Text(message)),
       );
       return;
     }
-
-    await repo.saveUser(user);
-
-    if (mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-    }
+    Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        backgroundColor: Colors.lightBlue,
-        title: const AppLogoTitle('Temp\nRegister'),
-      ),
-      body: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 20,
-        children: [
-          const Text('Registration Form'),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: width > 600 ? 480 : width * 0.9,
-            ),
-            child: Column(
-              spacing: 12,
-              children: [
-                AuthTextField(
-                  hint: 'Username',
-                  controller: usernameController,
-                  validator: Validator.validateUsername,
-                  onValidationChanged: _updateFormValidity,
-                ),
-                AuthTextField(
-                  hint: 'Email',
-                  controller: emailController,
-                  validator: Validator.validateEmail,
-                  onValidationChanged: _updateFormValidity,
-                ),
-                AuthTextField(
-                  hint: 'Password',
-                  obscure: true,
-                  controller: passwordController,
-                  validator: Validator.validatePassword,
-                  onValidationChanged: _updateFormValidity,
-                ),
-                AuthTextField(
-                  hint: 'Confirm Password',
-                  obscure: true,
-                  controller: confirmPasswordController,
-                  validator: (confirmPwd) => Validator.validateConfirmPassword(
-                    passwordController.text,
-                    confirmPwd,
+    return BlocBuilder<RegisterCubit, RegisterState>(
+      builder: (context, state) => Scaffold(
+        appBar: AppBar(
+          centerTitle: true,
+          backgroundColor: Colors.lightBlue,
+          title: const AppLogoTitle('Temp\nRegister'),
+        ),
+        body: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 20,
+          children: [
+            const Text('Registration Form'),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: width > 600 ? 480 : width * 0.9,
+              ),
+              child: Column(
+                spacing: 12,
+                children: [
+                  AuthTextField(
+                    hint: 'Username',
+                    controller: usernameController,
+                    validator: Validator.validateUsername,
+                    onValidationChanged: _updateFormValidity,
                   ),
-                  onValidationChanged: _updateFormValidity,
-                ),
-              ],
+                  AuthTextField(
+                    hint: 'Email',
+                    controller: emailController,
+                    validator: Validator.validateEmail,
+                    onValidationChanged: _updateFormValidity,
+                  ),
+                  AuthTextField(
+                    hint: 'Password',
+                    obscure: true,
+                    controller: passwordController,
+                    validator: Validator.validatePassword,
+                    onValidationChanged: _updateFormValidity,
+                  ),
+                  AuthTextField(
+                    hint: 'Confirm Password',
+                    obscure: true,
+                    controller: confirmPasswordController,
+                    validator: (confirmPwd) => Validator.validateConfirmPassword(
+                      passwordController.text,
+                      confirmPwd,
+                    ),
+                    onValidationChanged: _updateFormValidity,
+                  ),
+                ],
+              ),
             ),
-          ),
-          PrimaryButton(
-            label: 'Sign Up!',
-            onPressed: _handleSignUp,
-            enabled: _isFormValid,
-          ),
-        ],
+            PrimaryButton(
+              label: 'Sign Up!',
+              onPressed: _handleSignUp,
+              enabled: state.isFormValid,
+            ),
+          ],
+        ),
       ),
     );
   }

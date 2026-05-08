@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:my_project/data/local_user_repo.dart';
-import 'package:my_project/data/session_repo.dart';
-import 'package:my_project/data/user.dart';
-import 'package:my_project/data/user_validator.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:my_project/state/profile_controller.dart';
 import 'package:my_project/widgets/app_logo_title.dart';
 import 'package:my_project/widgets/user_profile_body.dart';
 
@@ -19,9 +17,8 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
   late TextEditingController usernameController;
   late TextEditingController emailController;
   late TextEditingController passwordController;
-  late LocalUserRepository repo;
-  late User currentUser;
-  bool isLoading = true;
+  bool _controllersFilled = false;
+  bool _loadRequested = false;
 
   @override
   void initState() {
@@ -29,8 +26,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     usernameController = TextEditingController();
     emailController = TextEditingController();
     passwordController = TextEditingController();
-    repo = LocalUserRepository();
-    _loadUser();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadRequested) return;
+
+    _loadRequested = true;
+    context.read<ProfileCubit>().loadUser(widget.username);
   }
 
   @override
@@ -41,52 +45,25 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _loadUser() async {
-    final user = await repo.getUser(widget.username);
-    if (user != null && mounted) {
-      setState(() {
-        currentUser = user;
-        usernameController.text = user.username;
-        emailController.text = user.email;
-        passwordController.text = user.password;
-        isLoading = false;
-      });
-    }
-  }
-
   Future<void> _handleSaveChanges() async {
-    final usernameError = Validator.validateUsername(usernameController.text);
-    final emailError = Validator.validateEmail(emailController.text);
-    final passwordError = Validator.validatePassword(passwordController.text);
-
-    if (usernameError != null || emailError != null || passwordError != null) {
-      return;
-    }
-
-    final updatedUser = User(
+    final success = await context.read<ProfileCubit>().saveChanges(
       username: usernameController.text,
       email: emailController.text,
       password: passwordController.text,
     );
-
-    if (currentUser.username != updatedUser.username) {
-      await repo.deleteUser(currentUser.username);
-    }
-    await repo.updateUser(updatedUser);
-    await SessionRepository().saveSession(updatedUser.username);
-
     if (!mounted) return;
+    if (!success) return;
 
-    setState(() => currentUser = updatedUser);
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Profile updated')),
     );
   }
 
   Future<void> _handleDeleteUser() async {
+    final profileCubit = context.read<ProfileCubit>();
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Delete Account'),
         content: const Text(
           'Are you sure you want to delete your account? '
@@ -94,14 +71,13 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
-              await repo.deleteUser(currentUser.username);
-              await SessionRepository().clearSession();
+              Navigator.pop(dialogContext);
+              await profileCubit.deleteCurrentUser();
               if (mounted) {
                 Navigator.pushNamedAndRemoveUntil(
                   context,
@@ -119,30 +95,42 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-      return Scaffold(
-        appBar: AppBar(
-          centerTitle: true,
-          backgroundColor: Colors.lightBlue,
-          title: const AppLogoTitle('Temp\nProfile'),
-        ),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
+    return BlocBuilder<ProfileCubit, ProfileState>(
+      builder: (context, state) {
+        final user = state.currentUser;
+        if (state.isLoading || user == null) {
+          return Scaffold(
+            appBar: AppBar(
+              centerTitle: true,
+              backgroundColor: Colors.lightBlue,
+              title: const AppLogoTitle('Temp\nProfile'),
+            ),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (!_controllersFilled) {
+          usernameController.text = user.username;
+          emailController.text = user.email;
+          passwordController.text = user.password;
+          _controllersFilled = true;
+        }
 
-    return Scaffold(
-      appBar: AppBar(
-        centerTitle: true,
-        backgroundColor: Colors.lightBlue,
-        title: const AppLogoTitle('Temp\nProfile'),
-      ),
-      body: UserProfileBody(
-        usernameController: usernameController,
-        emailController: emailController,
-        passwordController: passwordController,
-        onSave: _handleSaveChanges,
-        onDelete: _handleDeleteUser,
-      ),
+        return Scaffold(
+          appBar: AppBar(
+            centerTitle: true,
+            backgroundColor: Colors.lightBlue,
+            title: const AppLogoTitle('Temp\nProfile'),
+          ),
+          body: UserProfileBody(
+            username: user.username,
+            usernameController: usernameController,
+            emailController: emailController,
+            passwordController: passwordController,
+            onSave: _handleSaveChanges,
+            onDelete: _handleDeleteUser,
+          ),
+        );
+      },
     );
   }
 }

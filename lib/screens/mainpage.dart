@@ -1,13 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:my_project/data/session_repo.dart';
-import 'package:my_project/data/temperature_report.dart';
-import 'package:my_project/data/temperature_service.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:my_project/state/auth_controller.dart';
+import 'package:my_project/state/temperature_controller.dart';
 import 'package:my_project/widgets/app_logo_title.dart';
 import 'package:my_project/widgets/temperature_dashboard.dart';
 
-class MainScreen extends StatefulWidget {
+class MainScreen extends StatelessWidget {
   const MainScreen({
     required this.username,
     super.key,
@@ -17,45 +15,7 @@ class MainScreen extends StatefulWidget {
   final String username;
   final bool startedFromSavedSession;
 
-  @override
-  State<MainScreen> createState() => _MainScreenState();
-}
-
-class _MainScreenState extends State<MainScreen> {
-  final TemperatureService _temperatureService = TemperatureService();
-  late Future<TemperatureReport> _reportFuture;
-  Timer? _refreshTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _reportFuture = _temperatureService.getLatestTemperature();
-    _refreshTimer = Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _refresh(),
-    );
-  }
-
-  @override
-  void dispose() {
-    _refreshTimer?.cancel();
-    _temperatureService.dispose();
-    super.dispose();
-  }
-
-  Future<void> _refresh() async {
-    final reportFuture = _temperatureService.getLatestTemperature();
-    setState(() {
-      _reportFuture = reportFuture;
-    });
-    try {
-      await reportFuture;
-    } on Object {
-      return;
-    }
-  }
-
-  Future<void> _handleLogout() async {
+  Future<void> _handleLogout(BuildContext context) async {
     final shouldLogout = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -74,22 +34,12 @@ class _MainScreenState extends State<MainScreen> {
           ),
         ) ??
         false;
-    if (!shouldLogout) return;
+    if (!context.mounted || !shouldLogout) return;
 
-    await SessionRepository().clearSession();
-    if (!mounted) return;
+    await context.read<AuthCubit>().logout();
+    if (!context.mounted) return;
+
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-  }
-
-  double _progressValue(TemperatureReport report) {
-    return (report.temperature / 100).clamp(0, 1).toDouble();
-  }
-
-  String _updatedText(DateTime value) {
-    final local = value.toLocal();
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '$hour:$minute';
   }
 
   @override
@@ -104,41 +54,42 @@ class _MainScreenState extends State<MainScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: _refresh,
+            onPressed: context.read<TemperatureCubit>().refresh,
           ),
           IconButton(
             icon: const Icon(Icons.person),
             onPressed: () => Navigator.pushNamed(
               context,
               '/userprofile',
-              arguments: widget.username,
+              arguments: context.read<AuthCubit>().state.currentUsername ??
+                  username,
             ),
           ),
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: _handleLogout,
+            onPressed: () => _handleLogout(context),
           ),
         ],
       ),
-      body: FutureBuilder<TemperatureReport>(
-        future: _reportFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: BlocBuilder<TemperatureCubit, TemperatureState>(
+        builder: (context, state) {
+          final report = state.report;
+          if (state.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
+          if (state.error != null || report == null) {
             return Center(
               child: Text(
-                'Could not load temperature data.\n${snapshot.error}',
+                'Could not load temperature data.\n${state.error}',
                 textAlign: TextAlign.center,
               ),
             );
           }
           return TemperatureDashboard(
             maxWidth: width > 600 ? 480 : width * 0.9,
-            report: snapshot.requireData,
-            progress: _progressValue(snapshot.requireData),
-            updatedText: _updatedText(snapshot.requireData.updatedAt),
+            report: report,
+            progress: state.progress,
+            updatedText: state.updatedText,
           );
         },
       ),

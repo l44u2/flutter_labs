@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 class AuthTextField extends StatefulWidget {
   const AuthTextField({
     required this.hint,
-    required this.controller, super.key,
+    required this.controller,
+    super.key,
     this.obscure = false,
     this.validator,
     this.onValidationChanged,

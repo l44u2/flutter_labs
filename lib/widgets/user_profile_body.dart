@@ -5,6 +5,7 @@ import 'package:my_project/widgets/text.dart';
 
 class UserProfileBody extends StatelessWidget {
   const UserProfileBody({
+    required this.username,
     required this.usernameController,
     required this.emailController,
     required this.passwordController,
@@ -13,6 +14,7 @@ class UserProfileBody extends StatelessWidget {
     super.key,
   });
 
+  final String username;
   final TextEditingController usernameController;
   final TextEditingController emailController;
   final TextEditingController passwordController;
@@ -30,7 +32,7 @@ class UserProfileBody extends StatelessWidget {
           radius: 48,
           child: Icon(Icons.person, size: 48),
         ),
-        Text(usernameController.text),
+        Text(username),
         ConstrainedBox(
           constraints: BoxConstraints(maxWidth: width > 600 ? 480 : width * 0.9),
           child: Column(

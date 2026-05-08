@@ -39,6 +39,7 @@ dependencies:
   hive_flutter: ^1.1.0
   connectivity_plus: ^6.1.5
   mqtt_client: ^10.8.0
+  flutter_bloc: ^8.1.6
 
 dev_dependencies:
   flutter_test:
