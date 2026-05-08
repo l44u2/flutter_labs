@@ -1,11 +1,13 @@
+import 'package:flashlight_plugin/flashlight_plugin.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:my_project/state/auth_controller.dart';
 import 'package:my_project/state/temperature_controller.dart';
 import 'package:my_project/widgets/app_logo_title.dart';
 import 'package:my_project/widgets/temperature_dashboard.dart';
 
-class MainScreen extends StatelessWidget {
+class MainScreen extends StatefulWidget {
   const MainScreen({
     required this.username,
     super.key,
@@ -15,8 +17,17 @@ class MainScreen extends StatelessWidget {
   final String username;
   final bool startedFromSavedSession;
 
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  bool _flashlightEnabled = false;
+  bool _isChangingFlashlight = false;
+
   Future<void> _handleLogout(BuildContext context) async {
-    final shouldLogout = await showDialog<bool>(
+    final shouldLogout =
+        await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Log out'),
@@ -42,6 +53,89 @@ class MainScreen extends StatelessWidget {
     Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
   }
 
+  Future<void> _showSecretFlashlightControl() async {
+    if (!FlashlightPlugin.isSupportedPlatform) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Unsupported platform'),
+          content: const Text(
+            'Flashlight control is available only on Android devices.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Device control'),
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Flashlight'),
+            value: _flashlightEnabled,
+            onChanged: _isChangingFlashlight
+                ? null
+                : (enabled) async {
+                    setDialogState(() => _isChangingFlashlight = true);
+                    await _setFlashlight(
+                      enabled: enabled,
+                      setDialogState: setDialogState,
+                    );
+                  },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setFlashlight({
+    required bool enabled,
+    required StateSetter setDialogState,
+  }) async {
+    try {
+      if (enabled) {
+        await FlashlightPlugin.onLight();
+      } else {
+        await FlashlightPlugin.offLight();
+      }
+
+      if (!mounted) return;
+      setState(() => _flashlightEnabled = enabled);
+      setDialogState(() => _isChangingFlashlight = false);
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      setDialogState(() => _isChangingFlashlight = false);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Flashlight unavailable'),
+          content: Text(error.message ?? 'Could not control flashlight.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
@@ -50,7 +144,10 @@ class MainScreen extends StatelessWidget {
       appBar: AppBar(
         centerTitle: true,
         backgroundColor: Colors.lightBlue,
-        title: const AppLogoTitle('Temp\nDashboard'),
+        title: GestureDetector(
+          onLongPress: _showSecretFlashlightControl,
+          child: const AppLogoTitle('Temp\nDashboard'),
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
@@ -61,8 +158,9 @@ class MainScreen extends StatelessWidget {
             onPressed: () => Navigator.pushNamed(
               context,
               '/userprofile',
-              arguments: context.read<AuthCubit>().state.currentUsername ??
-                  username,
+              arguments:
+                  context.read<AuthCubit>().state.currentUsername ??
+                  widget.username,
             ),
           ),
           IconButton(

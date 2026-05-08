@@ -257,6 +257,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
+  flashlight_plugin:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: main
+      resolved-ref: "5dae4fff16aefa74b311093f47c6ff9de20f59fb"
+      url: "https://github.com/l44u2/lab7light.git"
+    source: git
+    version: "0.1.0"
   flutter:
     dependency: "direct main"
     description: flutter

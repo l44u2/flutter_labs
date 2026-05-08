@@ -40,6 +40,10 @@ dependencies:
   connectivity_plus: ^6.1.5
   mqtt_client: ^10.8.0
   flutter_bloc: ^8.1.6
+  flashlight_plugin:
+    git:
+      url: https://github.com/l44u2/lab7light.git
+      ref: main
 
 dev_dependencies:
   flutter_test:
